@@ -24,7 +24,7 @@ export type Asset = {
 export type Order = {
   id: string; token: string; assetId: string; assetTitle: string; email: string; amount: number; currency: string;
   gateway: Gateway | "manual"; reference: string; status: "pending" | "paid" | "failed" | "refunded";
-  downloads: number; createdAt: number; paidAt?: number; note?: string;
+  downloads: number; createdAt: number; paidAt?: number; note?: string; memberId?: string;
 };
 export type Ev = { t: number; type: string; text: string };
 export type Character = { id: string; name: string; file: string; scale: number; y: number; enabled: boolean; builtin?: boolean; note?: string };
@@ -231,7 +231,7 @@ export function addAnnotation(id: string, n: Annotation) { const a = getAsset(id
 export function removeAnnotation(id: string, nid: string) { const a = getAsset(id); if (!a) return false; a.annotations = a.annotations.filter((x) => x.id !== nid); save(); return true; }
 
 // orders
-export function createOrder(d: Pick<Order, "assetId" | "assetTitle" | "email" | "amount" | "currency" | "gateway"> & Partial<Pick<Order, "status" | "note">>) {
+export function createOrder(d: Pick<Order, "assetId" | "assetTitle" | "email" | "amount" | "currency" | "gateway"> & Partial<Pick<Order, "status" | "note" | "memberId">>) {
   const db = load();
   const o: Order = { id: uid(), token: crypto.randomBytes(24).toString("hex"), reference: `MH-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`, status: "pending", downloads: 0, createdAt: Date.now(), ...d };
   if (o.status === "paid") o.paidAt = Date.now();
@@ -259,3 +259,4 @@ export function adminStats() {
   return { revenue, paid: paid.length, pending: db.orders.filter((o) => o.status === "pending").length, assets: db.assets.length, drafts: db.assets.filter((a) => a.status === "draft").length,
     views: db.assets.reduce((s, a) => s + a.views, 0), downloads: db.assets.reduce((s, a) => s + a.downloads, 0), likes: db.assets.reduce((s, a) => s + a.likedBy.length, 0), days };
 }
+

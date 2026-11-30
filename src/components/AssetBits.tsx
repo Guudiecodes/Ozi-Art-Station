@@ -13,8 +13,8 @@ export function ViewPing({ id }: { id: string }) {
 }
 
 const LABEL: Record<string, string> = { paystack: "Pay with Paystack", flutterwave: "Pay with Flutterwave" };
-export function BuyBox({ a, gateways, owner }: { a: A; gateways: string[]; owner: boolean }) {
-  const [open, setOpen] = useState(false), [email, setEmail] = useState(""), [busy, setBusy] = useState(""), [err, setErr] = useState("");
+export function BuyBox({ a, gateways, owner, defaultEmail }: { a: A; gateways: string[]; owner: boolean; defaultEmail?: string }) {
+  const [open, setOpen] = useState(false), [email, setEmail] = useState(defaultEmail || ""), [busy, setBusy] = useState(""), [err, setErr] = useState("");
   useEffect(() => { if (!a.free && new URLSearchParams(location.search).get("buy")) setOpen(true); }, [a.free]);
   if (a.free) return <a className="btn" href={`/api/assets/${a.id}/download`}>Download free</a>;
   const pay = async (g: string) => {
@@ -59,3 +59,4 @@ export function OrderLive({ token, pending }: { token: string; pending: boolean 
   useEffect(() => { if (!pending) return; let n = 0; const id = setInterval(() => { if (++n > 10) return clearInterval(id); void check(); }, 4000); return () => clearInterval(id); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pending]);
   return pending ? <button className="btnline" onClick={check} disabled={busy}>{busy ? "Checking..." : "Check payment again"}</button> : null;
 }
+

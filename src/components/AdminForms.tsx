@@ -24,7 +24,7 @@ async function directPut(file: File, kind: "original" | "preview" | "character")
   if (!put || !put.ok) return { error: "The upload to file storage failed. Check the CORS setting on the R2 bucket (docs/VERCEL.md)." };
   return { ref: r.j.ref };
 }
-const NAV: [string, string][] = [["/admin", "Overview"], ["/admin/assets", "Assets"], ["/admin/upload", "Upload"], ["/admin/orders", "Orders"], ["/admin/payments", "Payments"], ["/admin/hero", "Home page"], ["/admin/legal", "Legal pages"], ["/admin/settings", "Settings"]];
+const NAV: [string, string][] = [["/admin", "Overview"], ["/admin/assets", "Assets"], ["/admin/upload", "Upload"], ["/admin/orders", "Orders"], ["/admin/members", "Members"], ["/admin/payments", "Payments"], ["/admin/hero", "Home page"], ["/admin/legal", "Legal pages"], ["/admin/settings", "Settings"]];
 export function AdminNav() {
   const p = usePathname();
   return <nav className="anav" aria-label="Admin">{NAV.map(([h, n]) => <Link key={h} href={h} className={(h === "/admin" ? p === h : p.startsWith(h)) ? "on" : ""}>{n}</Link>)}</nav>;
@@ -269,3 +269,4 @@ export function LegalForm({ v, titles }: { v: Record<string, string>; titles: Re
     </form>
   );
 }
+
