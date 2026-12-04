@@ -24,7 +24,7 @@ export type Asset = {
 export type Order = {
   id: string; token: string; assetId: string; assetTitle: string; email: string; amount: number; currency: string;
   gateway: Gateway | "manual"; reference: string; status: "pending" | "paid" | "failed" | "refunded";
-  downloads: number; createdAt: number; paidAt?: number; note?: string; memberId?: string;
+  downloads: number; createdAt: number; paidAt?: number; note?: string;
 };
 export type Ev = { t: number; type: string; text: string };
 export type Character = { id: string; name: string; file: string; scale: number; y: number; enabled: boolean; builtin?: boolean; note?: string };
@@ -43,7 +43,8 @@ export type PublicAsset = Omit<Asset, "likedBy" | "file" | "ownerId"> & { likes:
 type Day = { views: number; downloads: number; orders: number };
 type DB = { users: User[]; sessions: { token: string; userId: string; expires: number }[]; assets: Asset[]; orders: Order[]; events: Ev[]; daily: Record<string, Day>; settings: Settings };
 
-export const OWNER_EMAIL = () => (process.env.OWNER_EMAIL || "jokesonyou146@gmail.com").trim().toLowerCase();
+// The one address that becomes the admin when it creates an account. Set ADMIN_EMAIL in the server settings to change it. Never shown to visitors.
+export const OWNER_EMAIL = () => (process.env.ADMIN_EMAIL || process.env.OWNER_EMAIL || "edehzioma@gmail.com").trim().toLowerCase();
 const FILE = path.join(DATA_DIR, "db.json");
 
 const SECRETS = ["payments.paystack.secretKey", "payments.paystack.webhookSecret", "payments.flutterwave.secretKey", "payments.flutterwave.secretHash", "email.resendKey"];
@@ -108,9 +109,9 @@ function migrate(db: any): DB {
   delete db.comments;
   for (const u of db.users as User[]) if (u.id === "system") u.username = "arzzet";
   const owner = OWNER_EMAIL();
-  // Public accounts are closed: only the owner email keeps a usable account.
+  // The admin is whoever holds the admin email. Everyone else is an ordinary member.
   for (const u of db.users as User[]) if (u.role !== "system") u.role = u.email && u.email.toLowerCase() === owner ? "admin" : "user";
-  const ok = new Set((db.users as User[]).filter((u) => u.role === "admin").map((u) => u.id));
+  const ok = new Set((db.users as User[]).map((u) => u.id));
   db.sessions = db.sessions.filter((s: any) => ok.has(s.userId) && s.expires > Date.now());
   for (const a of db.assets as Asset[]) {
     a.price ??= 0; a.currency ||= db.settings.currency; a.status ||= "published"; a.preview ||= a.file; a.sales ??= 0; a.size ??= 0;
@@ -169,11 +170,29 @@ export function setOwnerPassword(hash: string, salt: string) {
   else { u = { id: uid(), username: "owner", email: OWNER_EMAIL(), hash, salt, role: "admin", bio: "", createdAt: Date.now() }; db.users.push(u); }
   db.sessions = db.sessions.filter((s) => s.userId === u!.id); save(); return u;
 }
+export const userByEmail = (email: string) => { const e = email.trim().toLowerCase(); return e ? load().users.find((u) => u.role !== "system" && u.email.toLowerCase() === e) : undefined; };
+export function createUser(email: string, name: string, hash: string, salt: string) {
+  const db = load(), e = email.trim().toLowerCase(), admin = e === OWNER_EMAIL();
+  const cleaned = (name.trim() || e.split("@")[0]).replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, 30).trim(), base = !cleaned || cleaned.toLowerCase() === "admin" ? "member" : cleaned;
+  let username = base, n = 2; while (db.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) username = `${base}${n++}`;
+  const u: User = { id: uid(), username: admin ? "admin" : username, email: e, hash, salt, role: admin ? "admin" : "user", bio: "", createdAt: Date.now() };
+  db.users.push(u); log(admin ? "login" : "member", admin ? "Admin account created" : `New member: ${e}`); save(); return u;
+}
+export function setPassword(userId: string, hash: string, salt: string) {
+  const db = load(), u = db.users.find((x) => x.id === userId); if (!u) return null;
+  u.hash = hash; u.salt = salt; db.sessions = db.sessions.filter((s) => s.userId !== u.id); save(); return u;
+}
+export const listMembers = () => load().users.filter((u) => u.role === "user").map((u) => ({ id: u.id, username: u.username, email: u.email, createdAt: u.createdAt, orders: load().orders.filter((o) => o.email.toLowerCase() === u.email.toLowerCase() && o.status === "paid").length })).sort((a, b) => b.createdAt - a.createdAt);
+export function deleteMember(id: string) {
+  const db = load(), u = db.users.find((x) => x.id === id && x.role === "user"); if (!u) return null;
+  db.users = db.users.filter((x) => x !== u); db.sessions = db.sessions.filter((s) => s.userId !== u.id); log("member", `Removed member: ${u.email}`); save(); return u;
+}
+export const ordersForEmail = (email: string) => load().orders.filter((o) => o.email.toLowerCase() === email.trim().toLowerCase()).sort((a, b) => b.createdAt - a.createdAt);
 export function createSession(userId: string) {
   const db = load(); const token = crypto.randomBytes(24).toString("hex"); db.sessions = db.sessions.filter((s) => s.expires > Date.now());
   db.sessions.push({ token, userId, expires: Date.now() + 30 * 864e5 }); save(); return token;
 }
-export const sessionUser = (token?: string) => { if (!token) return undefined; const s = load().sessions.find((x) => x.token === token && x.expires > Date.now()); const u = s ? findUser(s.userId) : undefined; return u?.role === "admin" ? u : undefined; };
+export const sessionUser = (token?: string) => { if (!token) return undefined; const s = load().sessions.find((x) => x.token === token && x.expires > Date.now()); const u = s ? findUser(s.userId) : undefined; return u && u.role !== "system" ? u : undefined; };
 export function endSession(token: string) { const db = load(); db.sessions = db.sessions.filter((s) => s.token !== token); save(); }
 
 // settings
@@ -231,7 +250,7 @@ export function addAnnotation(id: string, n: Annotation) { const a = getAsset(id
 export function removeAnnotation(id: string, nid: string) { const a = getAsset(id); if (!a) return false; a.annotations = a.annotations.filter((x) => x.id !== nid); save(); return true; }
 
 // orders
-export function createOrder(d: Pick<Order, "assetId" | "assetTitle" | "email" | "amount" | "currency" | "gateway"> & Partial<Pick<Order, "status" | "note" | "memberId">>) {
+export function createOrder(d: Pick<Order, "assetId" | "assetTitle" | "email" | "amount" | "currency" | "gateway"> & Partial<Pick<Order, "status" | "note">>) {
   const db = load();
   const o: Order = { id: uid(), token: crypto.randomBytes(24).toString("hex"), reference: `MH-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`, status: "pending", downloads: 0, createdAt: Date.now(), ...d };
   if (o.status === "paid") o.paidAt = Date.now();
@@ -259,4 +278,3 @@ export function adminStats() {
   return { revenue, paid: paid.length, pending: db.orders.filter((o) => o.status === "pending").length, assets: db.assets.length, drafts: db.assets.filter((a) => a.status === "draft").length,
     views: db.assets.reduce((s, a) => s + a.views, 0), downloads: db.assets.reduce((s, a) => s + a.downloads, 0), likes: db.assets.reduce((s, a) => s + a.likedBy.length, 0), days };
 }
-

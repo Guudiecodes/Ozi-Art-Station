@@ -10,8 +10,10 @@ export const checkPw = (pw: string, u: User) => {
   const a = Buffer.from(hashPw(pw, u.salt).hash, "hex"), b = Buffer.from(u.hash, "hex");
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
-// Only the owner can hold a session, so a signed-in user is always the owner.
-export async function currentUser() { return sessionUser((await cookies()).get(COOKIE)?.value); }
+// currentUser() is the ADMIN check used by every admin page and route: it returns the admin, or nothing for guests and ordinary members.
+export async function currentUser() { const u = await currentMember(); return u?.role === "admin" ? u : undefined; }
+// currentMember() is anyone who is signed in, member or admin.
+export async function currentMember() { return sessionUser((await cookies()).get(COOKIE)?.value); }
 export const visitorId = async () => (await cookies()).get(VID)?.value;
 export type Me = { id: string; username: string; role: User["role"] } | null;
 export const toMe = (u?: User): Me => (u ? { id: u.id, username: u.username, role: u.role } : null);

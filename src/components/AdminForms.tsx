@@ -269,4 +269,3 @@ export function LegalForm({ v, titles }: { v: Record<string, string>; titles: Re
     </form>
   );
 }
-

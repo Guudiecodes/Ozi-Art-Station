@@ -1,24 +1,18 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SETUP_KEY } from "@/lib/env";
 import AuthForm from "@/components/AuthForm";
-import { currentUser } from "@/lib/auth";
-import { currentMember } from "@/lib/members";
-import { ownerHasPassword, ready } from "@/lib/db";
+import { currentMember } from "@/lib/auth";
+import { ready } from "@/lib/db";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Log in", robots: { index: false } };
+export const metadata = { title: "Sign in", robots: { index: false } };
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; setup?: string }> }) { await ready();
-  const sp = await searchParams, next = sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "";
-  if (await currentUser()) redirect(next || "/admin");
-  if (await currentMember()) redirect(next && !next.startsWith("/admin") ? next : "/");
-  const needSetup = !ownerHasPassword(), setup = needSetup && sp.setup === "1";
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; mode?: string }> }) { await ready();
+  const sp = await searchParams, next = sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/account";
+  const u = await currentMember(); if (u) redirect(u.role === "admin" && next === "/account" ? "/admin" : next);
   return (
     <main className="wrap narrow authbox">
-      <h1 className="title">{setup ? "Set up the owner account" : "Log in"}</h1>
-      <p className="lead">{setup ? "First run. Enter the owner email and choose a password. Only this email can ever become the owner." : "Welcome back. The site owner logs in here too."}</p>
-      <AuthForm mode={setup ? "setup" : "login"} next={next} needsKey={!!SETUP_KEY || process.env.NODE_ENV === "production"} />
-      {needSetup && !setup && <p className="mutedp small">Site owner? <Link href={`/login?setup=1${next ? `&next=${encodeURIComponent(next)}` : ""}`}>Set up the owner account</Link>.</p>}
+      <h1 className="title">Welcome</h1>
+      <p className="lead">Sign in, or create an account to keep track of your purchases.</p>
+      <AuthForm initial={sp.mode === "signup" ? "signup" : "login"} next={next} />
     </main>
   );
 }

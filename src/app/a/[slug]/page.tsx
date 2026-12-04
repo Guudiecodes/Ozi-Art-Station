@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import AssetViewer from "@/components/AssetViewer";
 import Card from "@/components/Card";
 import { BuyBox, LikeShare, ViewPing } from "@/components/AssetBits";
-import { currentUser, visitorId } from "@/lib/auth";
-import { currentMember } from "@/lib/members";
+import { currentUser, visitorId, currentMember } from "@/lib/auth";
 import { getAsset, listAssets, publicAsset, publicSettings, ready } from "@/lib/db";
 import { money } from "@/lib/lists";
 export const dynamic = "force-dynamic";
@@ -12,7 +11,7 @@ export const dynamic = "force-dynamic";
 const KIND = { model: "3D model", hdri: "HDRI", texture: "Texture" };
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) { await ready(); const a = publicAsset((await params).slug); return a ? { title: a.title, description: a.blurb || `${a.title}, a ${KIND[a.type]} you can preview in 3D.`, openGraph: { title: a.title, description: a.blurb } } : { title: "Not found" }; }
 export default async function AssetPage({ params }: { params: Promise<{ slug: string }> }) { await ready();
-  const { slug } = await params, owner = !!(await currentUser()), vid = await visitorId(), member = await currentMember();
+  const { slug } = await params, owner = !!(await currentUser()), vid = await visitorId();
   const a = publicAsset(slug, vid, owner); if (!a) notFound();
   const set = publicSettings(), raw = getAsset(a.id)!;
   const related = listAssets(vid).filter((x) => x.id !== a.id && (x.category === a.category || x.type === a.type)).slice(0, 4);
@@ -24,7 +23,7 @@ export default async function AssetPage({ params }: { params: Promise<{ slug: st
       <p className="byline">{KIND[a.type]} in {a.category}{a.status === "draft" && <span className="badge">Draft, only you can see this</span>}</p>
       <AssetViewer asset={a} canEdit={owner} />
       <div className="actions">
-        <BuyBox a={a} gateways={set.gateways} owner={owner} defaultEmail={member?.email} />
+        <BuyBox a={a} gateways={set.gateways} owner={owner} defaultEmail={(await currentMember())?.email ?? ""} />
         <LikeShare a={a} />
       </div>
       <div className="detail">
@@ -53,4 +52,3 @@ export default async function AssetPage({ params }: { params: Promise<{ slug: st
     </main>
   );
 }
-

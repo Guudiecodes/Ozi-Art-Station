@@ -160,3 +160,23 @@ button.seg{padding:6px 14px}
 
 .warnbox{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);border-radius:var(--r);padding:14px 18px;font-size:14px;line-height:1.5}
 @media(min-width:901px){.tools{flex-direction:column;align-items:flex-end}.heroHint{max-width:240px;border-radius:14px;text-align:right}}
+
+/* ---- hero layout: text and character each get their own box, so they never overlap ---- */
+.hero{height:auto;min-height:100svh;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;padding-top:64px}
+.hero .heroText{position:static;translate:none;max-width:none;grid-column:1;grid-row:1;padding:clamp(28px,5vw,72px) clamp(16px,3vw,48px) clamp(28px,5vw,72px) clamp(24px,6vw,96px);pointer-events:auto;z-index:2}
+.hero .heroText h1{font-size:clamp(34px,4.7vw,78px);overflow-wrap:break-word}
+.hero .heroText p{font-size:clamp(17px,1.5vw,21px)}
+.hero .heroCanvas{position:relative;inset:auto;grid-column:2;grid-row:1;align-self:stretch;width:100%;min-height:min(80svh,780px)}
+.hero .heroLoad{left:50%}
+@media(max-width:900px){
+  .hero{grid-template-columns:minmax(0,1fr);align-items:start;padding-top:64px}
+  .hero .heroCanvas{grid-column:1;grid-row:1;min-height:min(58svh,540px)}
+  .hero .heroText{grid-column:1;grid-row:2;padding:8px 20px 40px}
+  .hero .heroText h1{font-size:clamp(32px,9vw,52px)}
+  .herosearch{max-width:none}
+}
+@media(max-height:520px) and (orientation:landscape){.hero .heroCanvas{min-height:100svh}}
+
+/* ---- sign in / create account ---- */
+.authtabs{display:grid;grid-template-columns:1fr 1fr;margin-bottom:16px}
+.pwrow{display:flex;align-items:center;gap:10px}.pwrow input{flex:1;min-width:0}

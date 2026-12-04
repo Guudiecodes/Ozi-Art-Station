@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "reset-owner": "node scripts/reset-owner.mjs"
+    "reset-owner": "node scripts/reset-admin.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
